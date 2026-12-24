@@ -4,10 +4,12 @@ updates:
     directory: /
     schedule:
       interval: weekly
-    # Only major versions wait. Without `default-days`, the rest wait 3 days.
+    # Only major versions. Security updates ignore this and the delay.
+    allow:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     cooldown:
-      default-days: 0
-      semver-major-days: 7
+      default-days: 7
     ignore:
       # Has to match the Node.js version that CI uses.
       - dependency-name: "@types/node"
