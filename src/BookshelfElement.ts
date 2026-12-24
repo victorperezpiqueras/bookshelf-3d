@@ -3,6 +3,7 @@ import bookshelfStyles from "./bookshelf.css?inline";
 import { createElement } from "./createElement";
 import { OpenBook } from "./OpenBook";
 import { renderBook } from "./renderBook";
+import { readSetting, SETTING_NAMES } from "./settings";
 import { measureScene, type ShelfScene } from "./shelfGeometry";
 import type { Book, Shelf } from "./types";
 
@@ -35,6 +36,8 @@ function sharedStyleSheet() {
  * Fires `book-visit` when a click or tap follows the link of a book.
  */
 export class BookshelfElement extends BaseElement {
+  static observedAttributes: string[] = SETTING_NAMES;
+
   #shelves: Shelf[] = [];
   #scenes: { scene: ShelfScene; element: HTMLElement }[] = [];
   #books = new WeakMap<HTMLAnchorElement, Book>();
@@ -68,6 +71,14 @@ export class BookshelfElement extends BaseElement {
     this.#openBook.reset();
   }
 
+  attributeChangedCallback(
+    _name: string,
+    previous: string | null,
+    current: string | null,
+  ) {
+    if (previous !== current) this.#render();
+  }
+
   /** The shelves, from top to bottom. A shelf without books is not displayed. */
   get shelves(): Shelf[] {
     return this.#shelves;
@@ -91,10 +102,19 @@ export class BookshelfElement extends BaseElement {
 
   #render() {
     this.#openBook.reset();
+    this.#container.style.setProperty(
+      "--turn-duration",
+      `${readSetting(this, "turn-ms")}ms`,
+    );
+    const pose = {
+      lean: readSetting(this, "lean"),
+      openLean: readSetting(this, "open-lean"),
+      openTurn: readSetting(this, "open-turn"),
+    };
     this.#scenes = this.#shelves
       .filter(({ books }) => books.length > 0)
       .map((shelf) => {
-        const scene = measureScene(shelf.books);
+        const scene = measureScene(shelf.books, pose);
         return { scene, element: this.#renderShelf(shelf, scene) };
       });
     this.#container.replaceChildren(

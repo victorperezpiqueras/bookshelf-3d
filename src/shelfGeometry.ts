@@ -14,11 +14,6 @@ import { bookVolume, DEPTH_SHIFT } from "./bookGeometry";
  * moves a point right and up. The books lean, but the board stays level.
  */
 
-/** How far the books lean to the left, in degrees. */
-const BOOK_LEAN = 15;
-
-const LEAN_RADIANS = (BOOK_LEAN * Math.PI) / 180;
-
 /** Thickness of the shelf board, in px — its front edge holds the title. */
 const PLANK_THICKNESS = 34;
 
@@ -34,6 +29,18 @@ const PLANK_LIP = 40;
 /** Slack around the projected scene for the light and open covers. */
 const SCENE_PADDING = 18;
 
+/** How the books stand on the shelf, in degrees. */
+export type BookPose = {
+  /** How far the closed books lean to the left. */
+  lean: number;
+  /** How far the open book leans to the left. */
+  openLean: number;
+  /** How far the open book turns to show its cover; at 90 it faces the reader. */
+  openTurn: number;
+};
+
+const toRadians = (degrees: number) => (degrees * Math.PI) / 180;
+
 export type ShelfScene = {
   /** Projected width of the whole scene, in px (unscaled). */
   width: number;
@@ -45,7 +52,7 @@ export type ShelfScene = {
   books: {
     /** Width of the part of the shelf that opens the book, in px. */
     areaWidth: number;
-    /** Moves the open cover sideways from the left of its spine, in px. */
+    /** Moves the open book sideways from the left of its spine, in px. */
     openShift: number;
     /** Projected width of the closed cover, in px. */
     side: number;
@@ -53,18 +60,21 @@ export type ShelfScene = {
 };
 
 /** Projected layout of one shelf with at least one book, at scale 1. */
-export function measureScene(books: Book[]): ShelfScene {
+export function measureScene(books: Book[], pose: BookPose): ShelfScene {
   const volumes = books.map((book) => bookVolume(book.size));
+  const lean = toRadians(pose.lean);
+  const openLean = toRadians(pose.openLean);
+  const openTurn = toRadians(pose.openTurn);
 
   // A leaning spine takes up more of the shelf than its thickness.
   const areaWidths = volumes.map(
-    ({ thickness }) => thickness / Math.cos(LEAN_RADIANS) + BOOK_GAP,
+    ({ thickness }) => thickness / Math.cos(lean) + BOOK_GAP,
   );
   const contentWidth = areaWidths.reduce((sum, width) => sum + width, 0);
   const rowHeight = Math.max(
     ...volumes.map(
       ({ height, thickness }) =>
-        height * Math.cos(LEAN_RADIANS) + thickness * Math.sin(LEAN_RADIANS),
+        height * Math.cos(lean) + thickness * Math.sin(lean),
     ),
   );
   const maxDepth = Math.max(...volumes.map(({ depth }) => depth));
@@ -74,32 +84,40 @@ export function measureScene(books: Book[]): ShelfScene {
   const plankDepth = maxDepth + PLANK_LIP;
 
   // Where the scene starts and ends, measured from the left of the row. It has
-  // to be at least as wide as an open cover.
+  // to be at least as wide as an open book.
   const plankLeft = -(PLANK_OVERHANG + PLANK_LIP * DEPTH_SHIFT.x);
   // The top of the first book can lean out past the board.
   const left = Math.min(
     plankLeft,
-    BOOK_GAP / 2 - volumes[0].height * Math.sin(LEAN_RADIANS),
+    BOOK_GAP / 2 - volumes[0].height * Math.sin(lean),
   );
+  const openBooks = volumes.map(({ height, depth, thickness }) => ({
+    // The cover, and the part of the spine that still shows beside it.
+    width: depth * Math.sin(openTurn) + thickness * Math.cos(openTurn),
+    // The top of a leaning book reaches further left than its foot. The padding
+    // of the scene absorbs a small lean.
+    minLeft: left + Math.max(0, height * Math.sin(openLean) - SCENE_PADDING),
+  }));
   const right = Math.max(
     contentWidth + PLANK_OVERHANG + maxDepth * DEPTH_SHIFT.x,
-    left + maxDepth,
+    ...openBooks.map(({ width, minLeft }) => minLeft + width),
   );
 
   let areaLeft = 0;
   const placedBooks = volumes.map(({ depth }, index) => {
     const areaWidth = areaWidths[index];
+    const open = openBooks[index];
     const bookLeft = areaLeft + BOOK_GAP / 2;
     const center = areaLeft + areaWidth / 2;
     areaLeft += areaWidth;
     // Centred on the closed book, unless that would leave the scene.
-    const coverLeft = Math.min(
-      Math.max(center - depth / 2, left),
-      right - depth,
+    const openLeft = Math.min(
+      Math.max(center - open.width / 2, open.minLeft),
+      right - open.width,
     );
     return {
       areaWidth,
-      openShift: coverLeft - bookLeft,
+      openShift: openLeft - bookLeft,
       side: depth * DEPTH_SHIFT.x,
     };
   });
@@ -121,8 +139,10 @@ export function measureScene(books: Book[]): ShelfScene {
       "--top-projection": px(topProjection),
       "--baseline": px(plankDrop + PLANK_THICKNESS + SCENE_PADDING),
       "--book-gap": px(BOOK_GAP),
-      "--book-lean": `${-BOOK_LEAN}deg`,
-      "--lean-shift": px((rowHeight / 2) * Math.tan(LEAN_RADIANS)),
+      "--book-lean": `${-pose.lean}deg`,
+      "--open-lean": `${-pose.openLean}deg`,
+      "--open-turn": `${-pose.openTurn}deg`,
+      "--lean-shift": px((rowHeight / 2) * Math.tan(lean)),
       "--plank-left": px(plankLeft),
       "--plank-w": px(contentWidth + PLANK_OVERHANG * 2),
       "--plank-drop": px(plankDrop),

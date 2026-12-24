@@ -265,6 +265,14 @@ test("a click opens the page of the open book, even under another cover", async 
   await expect(await popup).toHaveURL(new URL(second.link).href);
 });
 
+/** Sets attributes of the element, as the page that uses it would. */
+const configure = (page: Page, attributes: Record<string, number | string>) =>
+  page.locator("book-shelf").evaluate((element, attributes) => {
+    for (const [name, value] of Object.entries(attributes)) {
+      element.setAttribute(name, `${value}`);
+    }
+  }, attributes);
+
 /** Middle of the top and bottom edges of a spine, as drawn on screen. */
 const spineEnds = (link: Locator) =>
   link.locator(".book__spine").evaluate((spine: HTMLElement) => {
@@ -280,34 +288,142 @@ const spineEnds = (link: Locator) =>
     return { top: at("0%"), bottom: at("100%") };
   });
 
-test("every book leans to the left at the same angle", async ({ page }) => {
+/** Checks the angle at which every closed book leans to the left. */
+async function expectLean(page: Page, degrees: number) {
   for (const { title } of books) {
     const { top, bottom } = await spineEnds(
       page.getByRole("link", { name: title }),
     );
     const lean = Math.atan2(bottom.x - top.x, bottom.y - top.y);
-    expect((lean * 180) / Math.PI, title).toBeCloseTo(15, 0);
+    expect((lean * 180) / Math.PI, title).toBeCloseTo(degrees, 0);
   }
+}
+
+test("every book leans to the left at the same angle", async ({ page }) => {
+  await expectLean(page, 15);
 });
 
-test("the area of a book follows its leaning spine", async ({ page }) => {
+for (const lean of [0, 15, 30]) {
+  test(`the area of a book follows a spine that leans ${lean} degrees`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await configure(page, { lean });
+    await expectLean(page, lean);
+
+    for (const { title } of books) {
+      const link = page.getByRole("link", { name: title });
+      await link.scrollIntoViewIfNeeded();
+      const { top, bottom } = await spineEnds(link);
+      for (const along of [0.05, 0.5, 0.95]) {
+        const hit = await link.evaluate(
+          (el, [x, y]) =>
+            (el.getRootNode() as ShadowRoot)
+              .elementFromPoint(x, y)
+              ?.closest("a")
+              ?.getAttribute("aria-label"),
+          [
+            top.x + (bottom.x - top.x) * along,
+            top.y + (bottom.y - top.y) * along,
+          ],
+        );
+        expect(hit, `${title} at ${along}`).toBe(title);
+      }
+    }
+  });
+}
+
+test("an invalid angle falls back to the default, and a large one is limited", async ({
+  page,
+}) => {
+  await configure(page, { lean: "a lot" });
+  await expectLean(page, 15);
+  await configure(page, { lean: "" });
+  await expectLean(page, 15);
+  await configure(page, { lean: 90 });
+  await expectLean(page, 45);
+});
+
+test("the turn lasts as long as configured", async ({ page }) => {
+  const book = page.locator(".book").first();
+  await expect(book).toHaveCSS("transition-duration", "1.68s");
+
+  await configure(page, { "turn-ms": 300 });
+
+  await expect(book).toHaveCSS("transition-duration", "0.3s");
+});
+
+/** Opens a book and measures its faces along its own, tilted, bottom edge. */
+async function openPose(link: Locator) {
+  if (test.info().project.use.hasTouch) await link.tap();
+  else await link.hover();
+  await expect(link.locator(".book--open")).toHaveCount(1);
+  return link.evaluate((el) => {
+    const at = (face: string, left: string) => {
+      const marker = document.createElement("span");
+      marker.style.cssText = `position: absolute; bottom: 0; left: ${left}`;
+      el.querySelector(face)!.append(marker);
+      const { x, y } = marker.getBoundingClientRect();
+      marker.remove();
+      return { x, y };
+    };
+    const start = at(".book__cover", "0%");
+    const end = at(".book__cover", "100%");
+    const flat = parseFloat(
+      getComputedStyle(el.querySelector(".book__cover")!).width,
+    );
+    const scale = parseFloat(
+      getComputedStyle(el.closest(".shelf")!).getPropertyValue("--scale"),
+    );
+    return {
+      lean: (Math.atan2(start.y - end.y, end.x - start.x) * 180) / Math.PI,
+      coverShown: Math.hypot(end.x - start.x, end.y - start.y) / (flat * scale),
+    };
+  });
+}
+
+for (const { openLean, openTurn } of [
+  { openLean: 4, openTurn: 90 },
+  { openLean: 0, openTurn: 60 },
+  { openLean: 12, openTurn: 75 },
+]) {
+  test(`an open book leans ${openLean} degrees and turns ${openTurn}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await configure(page, { "open-lean": openLean, "open-turn": openTurn });
+
+    const { lean, coverShown } = await openPose(
+      page.getByRole("link", { name: astronomy.title }),
+    );
+
+    expect(lean).toBeCloseTo(openLean, 0);
+    expect(coverShown).toBeCloseTo(Math.sin((openTurn * Math.PI) / 180), 1);
+  });
+}
+
+test("every open book stays inside the page when it leans a lot", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await configure(page, { "open-lean": 20, "open-turn": 70 });
+
   for (const { title } of books) {
     const link = page.getByRole("link", { name: title });
-    await link.scrollIntoViewIfNeeded();
-    const { top, bottom } = await spineEnds(link);
-    for (const along of [0.05, 0.5, 0.95]) {
-      const hit = await link.evaluate(
-        (el, [x, y]) =>
-          (el.getRootNode() as ShadowRoot)
-            .elementFromPoint(x, y)
-            ?.closest("a")
-            ?.getAttribute("aria-label"),
-        [
-          top.x + (bottom.x - top.x) * along,
-          top.y + (bottom.y - top.y) * along,
-        ],
+    await openPose(link);
+    const { left, right } = await link.evaluate((el) => {
+      const boxes = [".book__spine", ".book__cover"].map((face) =>
+        el.querySelector(face)!.getBoundingClientRect(),
       );
-      expect(hit, `${title} at ${along}`).toBe(title);
+      return {
+        left: Math.min(...boxes.map((box) => box.left)),
+        right: Math.max(...boxes.map((box) => box.right)),
+      };
+    });
+    expect(left, title).toBeGreaterThanOrEqual(0);
+    expect(right, title).toBeLessThanOrEqual(page.viewportSize()!.width);
+    if (test.info().project.use.hasTouch) {
+      await page.getByRole("heading", { level: 1 }).tap();
     }
   }
 });
