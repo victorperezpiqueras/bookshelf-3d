@@ -108,6 +108,30 @@ A shelf without books is not displayed. The label of a shelf is an `h3`.
 book. `event.detail.book` is the book. The first tap, which only shows the cover,
 doesn't fire it. The event bubbles.
 
+## Settings
+
+These attributes change how the books stand and move:
+
+| Attribute   | What it sets                                              | Default | Range     |
+| ----------- | --------------------------------------------------------- | ------- | --------- |
+| `lean`      | How far the closed books lean to the left, in degrees     | `15`    | 0 to 45   |
+| `open-lean` | How far the open book leans to the left, in degrees       | `4`     | 0 to 45   |
+| `open-turn` | How far the open book turns to show its cover, in degrees | `90`    | 0 to 90   |
+| `turn-ms`   | How long a book takes to open or close, in milliseconds   | `1680`  | 0 or more |
+
+```html
+<book-shelf lean="8" open-lean="0" open-turn="70" turn-ms="600"></book-shelf>
+```
+
+At an `open-turn` of 90 the cover faces the reader. A smaller turn leaves the
+spine in view, which gives the open book more depth. A value outside the range
+is limited to it, and one that is not a number is ignored.
+
+In Angular, bind them as attributes: `[attr.open-turn]="70"`. Visitors who
+prefer reduced motion see no animation, whatever `turn-ms` is.
+
+Changing an attribute draws the books again.
+
 ## Styles
 
 The styles of the page don't reach inside the element. These custom properties

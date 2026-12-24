@@ -9,6 +9,10 @@
  *   --depth-x/y   how far depth moves a point right and up on screen
  * Whatever holds the book can also set:
  *   --book-lean   angle the closed book leans at; upright by default
+ *   --open-lean   angle the open book leans at; upright by default
+ *   --open-turn   angle the open book turns to; its cover faces the reader by
+ *                 default
+ *   --turn-duration  how long the book takes to open or close; none by default
  *
  * Because every face is derived from those with `calc()`, changing a book's
  * dimensions in the data needs no CSS edits, and the ratios always match the
@@ -55,7 +59,7 @@
       1
     )
     rotateZ(var(--book-lean, 0deg)) rotateY(0deg);
-  transition: transform 1680ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform var(--turn-duration, 0ms) cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .book__face {
@@ -119,7 +123,8 @@
 
 /*
  * Swing the book open so its cover faces the reader. `rotateY(-90deg)` puts the
- * cover plane flat to the reader, starting at the left edge of the spine;
+ * cover plane flat to the reader, starting at the left edge of the spine. A
+ * smaller turn leaves the spine in view, to the left of the cover.
  * `--open-shift` then moves it sideways. By default that centres the cover on
  * the closed book.
  */
@@ -129,8 +134,8 @@
       var(--open-shift, calc((var(--spine-w) - var(--book-depth)) / 2)),
       -10px
     )
-    matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1) rotateZ(-4deg)
-    rotateY(-90deg);
+    matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
+    rotateZ(var(--open-lean, 0deg)) rotateY(var(--open-turn, -90deg));
 }
 
 @media (prefers-reduced-motion: reduce) {

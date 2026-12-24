@@ -9,6 +9,10 @@ declare module "react" {
         BookshelfElement
       > & {
         shelves: Shelf[];
+        lean?: number;
+        "open-lean"?: number;
+        "open-turn"?: number;
+        "turn-ms"?: number;
         "onbook-visit"?: (event: BookVisitEvent) => void;
       };
     }
