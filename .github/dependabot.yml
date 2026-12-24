@@ -1,0 +1,22 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    # Only major versions wait. Without `default-days`, the rest wait 3 days.
+    cooldown:
+      default-days: 0
+      semver-major-days: 7
+    ignore:
+      # Has to match the Node.js version that CI uses.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+
+  # The workflows name only major versions, so every update here is a major one.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
