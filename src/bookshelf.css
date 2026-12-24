@@ -1,0 +1,199 @@
+/*
+ * A shelf is a fixed-size 3D scene scaled uniformly to fit its column.
+ *
+ *  .shelf              layout box; its height is the *scaled* scene height, so
+ *                      the next shelf sits directly below, because a `transform`
+ *                      doesn't affect layout.
+ *  .shelf__scene       the scene at its natural size, scaled by --scale.
+ *  .shelf__stage       plain box whose bottom edge is the baseline.
+ *  .shelf__row         the books: flex, bottom-aligned.
+ *  .shelf__link        one book's link, and the area of the shelf that opens it.
+ *  .shelf__plank       the board, a solid with three visible faces.
+ *  .shelf__plank-front its front edge, a plain rectangle.
+ *  .shelf__label       the shelf's title, on that edge.
+ *  .shelf__plank-top   its top surface, going back from that edge.
+ *  .shelf__plank-side  its right end, which joins the other two.
+ *
+ * The board uses the same oblique projection as the books (see book.css), where
+ * the edge that faces the reader is not distorted. That is what keeps it level.
+ */
+
+:host {
+  display: block;
+}
+
+:host([hidden]) {
+  display: none;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+.bookshelf {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bookshelf-gap, 2rem);
+}
+
+.shelf {
+  position: relative;
+  width: 100%;
+}
+
+.shelf__scene {
+  position: absolute;
+  /* Centred by an offset computed in JS: a percentage translate would be a
+     percentage of the *unscaled* width and over-shift once --scale < 1. */
+  left: var(--scene-left, 0px);
+  top: 0;
+  width: var(--scene-w);
+  height: var(--scene-h);
+  transform-origin: top left;
+  transform: scale(var(--scale, 1));
+}
+
+.shelf__stage {
+  position: absolute;
+  bottom: var(--baseline);
+  left: var(--row-left);
+  width: var(--content-w);
+  height: var(--row-h);
+}
+
+.shelf__row {
+  display: flex;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shelf__item {
+  position: relative;
+}
+
+/*
+ * The areas lean like the books, so at half height they lie to the left of the
+ * books' feet. The link is moved there too: assistive technology and automated
+ * clicks aim at the centre of its box, which must be in its own area.
+ */
+.shelf__link {
+  position: relative;
+  left: calc(var(--lean-shift) * -1);
+  display: flex;
+  align-items: flex-end;
+  width: var(--area-w);
+  height: 100%;
+  /* Padding rather than a gap, so there is no dead space between two areas. */
+  padding: 0 calc(var(--book-gap) / 2);
+  text-decoration: none;
+}
+
+.shelf__link:focus-visible {
+  border-radius: 0.375rem;
+  outline: 2px solid var(--bookshelf-focus, currentcolor);
+  outline-offset: 2px;
+}
+
+/*
+ * The area that opens a book: its resting position, over the full height of the
+ * shelf, slanted like the books. Areas lie above every book, so an open cover
+ * can't block the next one.
+ */
+.shelf__link::after {
+  content: "";
+  position: absolute;
+  inset: calc(var(--top-projection) * -1) 0 0;
+  z-index: 200;
+  /* Slanted around the middle of the row, where the link is already in place. */
+  transform-origin: 0 calc(100% - var(--row-h) / 2);
+  transform: skewX(calc(var(--book-lean) * -1));
+}
+
+/* Nothing covers the side of the last book, so it belongs to its area. */
+.shelf__item:last-child .shelf__link::after {
+  right: calc(var(--book-side) * -1);
+}
+
+.shelf__link .book {
+  left: var(--lean-shift);
+  pointer-events: none;
+}
+
+/*
+ * A second tap opens the page, and it can land anywhere on the visible cover,
+ * so after a tap the open book lies above the areas.
+ */
+.bookshelf--touch .shelf__link .book--open {
+  z-index: 300;
+  pointer-events: auto;
+}
+
+.shelf__plank {
+  position: absolute;
+  top: calc(100% + var(--plank-drop));
+  left: var(--plank-left);
+  width: var(--plank-w);
+  height: var(--plank-thickness);
+  /* A filter, not a box shadow: it follows the outline of all three faces. */
+  filter: drop-shadow(0 0 1px var(--shelf-glow))
+    drop-shadow(
+      0 0 14px color-mix(in oklab, var(--shelf-glow) 55%, transparent)
+    );
+}
+
+/* The faces are opaque and share one material, lit from above. */
+.shelf__plank-front {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(
+    --bookshelf-board-front,
+    linear-gradient(180deg, #2e3330, #232725)
+  );
+}
+
+.shelf__plank-top {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  right: 0;
+  height: var(--plank-rise);
+  transform-origin: bottom left;
+  transform: skewX(var(--plank-top-skew));
+  background: var(
+    --bookshelf-board-top,
+    linear-gradient(0deg, #4e5651, #373d39)
+  );
+}
+
+.shelf__plank-side {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 100%;
+  width: var(--plank-run);
+  transform-origin: top left;
+  transform: skewY(var(--plank-side-skew));
+  background: var(
+    --bookshelf-board-side,
+    linear-gradient(90deg, #1a1d1b, #111312)
+  );
+}
+
+.shelf__label {
+  margin: 0;
+  color: var(--shelf-glow);
+  /* The scene shrinks on phones, so the text grows to stay readable. */
+  font-size: max(16px, 12px / var(--scale, 1));
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  text-shadow: 0 0 12px color-mix(in oklab, var(--shelf-glow) 60%, transparent);
+}
