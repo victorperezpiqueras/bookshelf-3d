@@ -9,8 +9,6 @@ framework or with none.
 
 [<img src="demo/screenshot.png" alt="Two shelves of books, with one book turned to show its cover" width="500">](https://victorperezpiqueras.github.io/#bookshelf)
 
-See it live on [this portfolio](https://victorperezpiqueras.github.io/#bookshelf).
-
 ## Install
 
 ```bash
