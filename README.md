@@ -7,7 +7,9 @@ its page in a new tab.
 It is a web component, `<book-shelf>`, with no dependencies, so it works with any
 framework or with none.
 
-<img src="demo/screenshot.png" alt="Two shelves of books, with one book turned to show its cover" width="500">
+[<img src="demo/screenshot.png" alt="Two shelves of books, with one book turned to show its cover" width="500">](https://victorperezpiqueras.github.io/#bookshelf)
+
+See it live on [this portfolio](https://victorperezpiqueras.github.io/#bookshelf).
 
 ## Install
 
