@@ -149,6 +149,34 @@ test("the title of a shelf is on its board", async ({ page }) => {
   }
 });
 
+test("the board of a shelf with one thin book fits its title", async ({
+  page,
+}) => {
+  const label = "Books in progress";
+  await page.evaluate((label) => {
+    const element = document.querySelector("book-shelf")!;
+    const [first, ...others] = element.shelves;
+    const [book] = first.books;
+    const thinBook = { ...book, size: { ...book.size, thicknessMm: 8 } };
+    element.shelves = [{ ...first, label, books: [thinBook] }, ...others];
+  }, label);
+
+  const [title, front, top, side] = await shelf(page, label).evaluate((el) =>
+    ["label", "plank-front", "plank-top", "plank-side"].map((part) => {
+      const { left, right } = el
+        .querySelector(`.shelf__${part}`)!
+        .getBoundingClientRect();
+      return { left, right };
+    }),
+  );
+  expect(title.left).toBeGreaterThan(front.left);
+  expect(title.right).toBeLessThan(front.right);
+  // The other faces follow the front edge.
+  expect(top.left).toBeCloseTo(front.left, 0);
+  expect(side.left).toBeCloseTo(front.right, 0);
+  expect(side.right).toBeCloseTo(top.right, 0);
+});
+
 test("nothing cuts off the glow of a board", async ({ page }) => {
   for (const { label } of shelves) {
     const clippedBy = await shelf(page, label)
