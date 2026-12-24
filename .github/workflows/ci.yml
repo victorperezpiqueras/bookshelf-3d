@@ -52,3 +52,29 @@ jobs:
         with:
           name: playwright-report
           path: ./playwright-report
+
+  release:
+    name: Release
+    needs: verify
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          # The version comes from all the commits since the last tag.
+          fetch-depth: 0
+
+      - name: Install Node.js
+        uses: actions/setup-node@v7
+        with:
+          # semantic-release 26 needs a later version than the library does.
+          node-version: 26.x
+
+      - name: Tag and publish the GitHub release
+        run: npx -y -p semantic-release@26 -p conventional-changelog-conventionalcommits@10 semantic-release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

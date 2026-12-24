@@ -10,7 +10,7 @@ framework or with none.
 ## Install
 
 ```bash
-npm install github:victorperezpiqueras/bookshelf-3d#v1.0.0
+npm install github:victorperezpiqueras/bookshelf-3d#semver:^1.0.0
 ```
 
 npm builds the library while it installs it.
